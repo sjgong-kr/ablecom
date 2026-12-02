@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NOKIA 장비 스마트 재고관리 시스템 Ver.10.5</title>
+<title>NOKIA 장비 스마트 재고관리 시스템 Ver.10.6</title>
 
 <!-- Bootstrap 5 -->
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -230,7 +230,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
   <div id="login-box">
     <div class="login-logo">📡</div>
     <h2>NOKIA 장비 스마트 재고관리</h2>
-    <div class="login-sub">Nokia Equipment Manager Web Ver.10.5</div>
+    <div class="login-sub">Nokia Equipment Manager Web Ver.10.6</div>
 
     <div class="mb-3 text-start">
       <label class="form-label" for="login-id">아이디</label>
@@ -284,7 +284,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
 <!-- 헤더 -->
 <div id="app-header-wrap">
 <div id="app-header">
-  <h1>📡 NOKIA 장비 스마트 재고관리 시스템 <span style="font-size:0.7em; font-weight:normal; opacity:0.8;">Ver.10.5 (프로젝트 그룹 폴더 관리)</span></h1>
+  <h1>📡 NOKIA 장비 스마트 재고관리 시스템 <span style="font-size:0.7em; font-weight:normal; opacity:0.8;">Ver.10.6 (스티커 용지 선택: A4·폼텍 3107/3109/3219)</span></h1>
   <div class="d-flex align-items-center gap-2">
     <span id="current-user-badge" class="text-white small fw-bold"></span>
     <button class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:11px;" onclick="window.openPwChange(false)">🔑 비밀번호 변경</button>
@@ -786,7 +786,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
 <div id="statusbar-wrap">
 <div id="statusbar">
   <span id="status-left">✅ 준비됨</span>
-  <span>Created by pokarekong@naver.com 2026-07 | Nokia Equipment Manager Web Ver.10.5 | Firestore: Nokia_Equipment/data</span>
+  <span>Created by pokarekong@naver.com 2026-07 | Nokia Equipment Manager Web Ver.10.6 | Firestore: Nokia_Equipment/data</span>
 </div>
 </div>
 
@@ -1045,12 +1045,38 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header" style="background:#212529;">
-        <h5 class="modal-title text-white">🖨️ 장비 스티커 인쇄 미리보기 (A4 세로 2열x5행 자동분할)</h5>
+        <h5 class="modal-title text-white" id="sticker-modal-title">🖨️ 장비 스티커 인쇄 미리보기</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <!-- [Ver.10.6] 용지 선택 / 위치 보정 바 -->
+      <div class="px-3 py-2 border-bottom bg-light d-flex flex-wrap gap-3 align-items-center" style="font-size:13px;">
+        <div class="d-flex align-items-center gap-1">
+          <label class="fw-bold mb-0" for="stk-paper">📄 용지</label>
+          <select id="stk-paper" class="form-select form-select-sm" style="width:260px;" onchange="window.onStickerCfgChange()">
+            <option value="a4">A4 일반 (2열×5행, 10칸)</option>
+            <option value="ls3107">폼텍 3107 (2열×8행, 16칸 · 99.1×33.9mm)</option>
+            <option value="ls3109">폼텍 3109 (2열×9행, 18칸 · 100×30mm)</option>
+            <option value="ls3219">폼텍 3219 (2열×11행, 22칸 · 100×24.5mm)</option>
+          </select>
+        </div>
+        <div class="d-flex align-items-center gap-1" title="인쇄물이 라벨 칸에서 어긋날 때 조정합니다. (+는 오른쪽/아래, -는 왼쪽/위)">
+          <span class="fw-bold">📐 위치 보정</span>
+          <span>좌우</span>
+          <input type="number" id="stk-offx" class="form-control form-control-sm text-end" style="width:72px;" step="0.5" min="-10" max="10" value="0" onchange="window.onStickerCfgChange()">
+          <span>상하</span>
+          <input type="number" id="stk-offy" class="form-control form-control-sm text-end" style="width:72px;" step="0.5" min="-10" max="10" value="0" onchange="window.onStickerCfgChange()">
+          <span class="text-secondary">mm</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="window.resetStickerOffset()">0으로</button>
+        </div>
+        <div class="form-check mb-0" title="라벨 칸 테두리를 함께 인쇄해서, 빈 A4 용지로 위치를 먼저 확인할 때 사용합니다.">
+          <input class="form-check-input" type="checkbox" id="stk-outline" onchange="window.onStickerCfgChange()">
+          <label class="form-check-label" for="stk-outline">칸 외곽선 인쇄 (위치 확인용)</label>
+        </div>
+        <span class="text-secondary ms-auto" id="stk-info"></span>
       </div>
       <div class="modal-body" id="stickerPreviewContent"></div>
       <div class="modal-footer bg-light">
-        <span class="text-muted me-auto small fw-bold">💡 아래 미리보기가 실제 인쇄물과 동일합니다. (인쇄 대화상자에서 여백=없음, 배율=100% 권장)</span>
+        <span class="text-muted me-auto small fw-bold">💡 인쇄 대화상자에서 <span class="text-danger">배율=기본값(100%)</span>, 여백=없음으로 두세요. 프린터 설정의 '용지에 맞춤'은 꺼야 정확히 맞습니다.</span>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
         <button type="button" class="btn btn-dark" onclick="window.executeStickerPrint()"><i class="bi bi-printer"></i> 🖨️ 인쇄 실행</button>
       </div>
@@ -4345,18 +4371,25 @@ window.doCheckout = async function(){
 //        결과: 미리보기와 인쇄물이 구조적으로 절대 어긋날 수 없다.
 // ==========================================================================
 const STICKER_CSS = `
+  /* [Ver.10.6] 용지별 배치는 페이지에 붙인 CSS 변수(--cols, --lw 등)로 정한다.
+     · 칸 크기를 mm로 고정 → 라벨지 칸과 정확히 일치
+     · 페이지 폭 210mm 고정 + overflow:hidden → 내용이 넘쳐 브라우저가 99%로
+       자동 축소하는 일을 원천 차단 (높이 296.9mm: 반올림으로 빈 장이 생기는 것 방지) */
   .sticker-page {
     page-break-after: always;
     break-after: page;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(5, 1fr);
-    gap: 6mm 8mm;
-    padding: 12mm 10mm;
+    grid-template-columns: repeat(var(--cols, 2), var(--lw, 91mm));
+    grid-template-rows: repeat(var(--rows, 5), var(--lh, 49.8mm));
+    column-gap: var(--gx, 8mm);
+    row-gap: var(--gy, 6mm);
+    padding: var(--pt, 12mm) 0 0 var(--pl, 10mm);
     width: 210mm;
-    height: 297mm;
+    height: 296.9mm;
+    overflow: hidden;
     box-sizing: border-box;
-    align-content: stretch;
+    align-content: start;
+    justify-content: start;
     background: #fff;
     font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
     color: #000;
@@ -4403,6 +4436,26 @@ const STICKER_CSS = `
   .sticker-fit-3 .st-pn, .sticker-fit-3 .st-sn { font-size: 8.5pt; }
   /* [Ver.8.0] 마지막 페이지 뒤 백지 1장 방지 */
   .sticker-page:last-child { page-break-after: auto; break-after: auto; }
+
+  /* ── [Ver.10.6] 폼텍 라벨지: 칸이 이미 잘려 있으므로 테두리 없이 인쇄 ── */
+  .paper-label .sticker { border: none; border-radius: 0; padding: 1.2mm 3mm; }
+  /* 위치 확인용 외곽선 (outline은 크기에 영향을 주지 않음) */
+  .show-outline .sticker { outline: 0.25mm dashed #888; outline-offset: -0.25mm; }
+
+  /* ── [Ver.10.6] 압축형 스티커 (3107/3109/3219) — 4줄 구성 ── */
+  .sticker.compact { font-size: var(--fs, 9pt); line-height: 1.2; justify-content: center; }
+  .st-c-title {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 0.35mm solid #000; padding-bottom: 0.3mm; margin-bottom: 0.6mm;
+    font-weight: 900; font-size: 1.1em;
+  }
+  .st-c-title .nk { color: #1a6ea8; }
+  .st-c-title .dt { color: #555; font-size: 0.78em; font-weight: 600; }
+  .st-c-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-c-proj { font-weight: bold; }
+  .st-c-name { font-weight: bold; font-size: 1.05em; }
+  .st-c-name .grp { color: #444; font-weight: bold; font-size: 0.9em; }
+  .st-c-code { font-family: monospace; font-weight: 600; font-size: 0.95em; }
 `;
 
 // 메인 문서에 스티커 CSS 1회 주입 (미리보기가 이걸 사용)
@@ -4421,6 +4474,16 @@ window.autoFitStickers = function(targetDoc){
   const doc = targetDoc || document;
   const stickers = doc.querySelectorAll('.sticker');
   stickers.forEach(st => {
+    // [Ver.10.6] 압축형(작은 라벨)은 글자 크기를 8%씩 줄여 칸 안에 맞춘다
+    if (st.classList.contains('compact')) {
+      let g = 0;
+      while (st.scrollHeight > st.clientHeight + 1 && g < 6) {
+        const cur = parseFloat(doc.defaultView.getComputedStyle(st).fontSize) || 12;
+        st.style.fontSize = (cur * 0.92) + 'px';
+        g++;
+      }
+      return;
+    }
     let guard = 0;
     // 내용(scrollHeight)이 스티커 높이(clientHeight)를 넘으면 단계 상향
     while (st.scrollHeight > st.clientHeight + 1 && guard < 3) {
@@ -4433,6 +4496,36 @@ window.autoFitStickers = function(targetDoc){
   });
 };
 
+// ==========================================================================
+// [Ver.10.6] 스티커 용지 프리셋 (단위: mm)
+//   · A4      : 기존 배치 그대로 (2열×5행, 칸 사이 간격 있음, 점선 테두리)
+//   · 폼텍 3종: 라벨 칸 크기·여백에 맞춤. 칸이 이미 잘려 있으니 테두리 없이 인쇄
+//   ※ 3107은 국제 표준(Avery L7162 호환) 여백, 3109·3219는 용지 중앙 기준 여백.
+//     프린터마다 생기는 미세한 어긋남은 '위치 보정'으로 맞춘다.
+// ==========================================================================
+window.STICKER_PAPERS = {
+  a4:     { name:'A4 일반',   cols:2, rows:5,  lw:91,   lh:49.8, gx:8,   gy:6, top:12,    left:10,   label:false, fs:null },
+  ls3107: { name:'폼텍 3107', cols:2, rows:8,  lw:99.1, lh:33.9, gx:2.5, gy:0, top:12.9,  left:4.65, label:true,  fs:9.5 },
+  ls3109: { name:'폼텍 3109', cols:2, rows:9,  lw:100,  lh:30,   gx:0,   gy:0, top:13.5,  left:5,    label:true,  fs:9 },
+  ls3219: { name:'폼텍 3219', cols:2, rows:11, lw:100,  lh:24.5, gx:0,   gy:0, top:13.75, left:5,    label:true,  fs:8 }
+};
+
+// 위치 보정값은 프린터(=PC)마다 다르므로 이 브라우저에 용지별로 저장한다
+const STK_CFG_KEY = 'nokia_sticker_offsets';
+window.loadStickerOffsets = function(){
+  try { return JSON.parse(localStorage.getItem(STK_CFG_KEY) || '{}') || {}; } catch(e){ return {}; }
+};
+window.saveStickerOffset = function(paper, x, y){
+  try {
+    const all = window.loadStickerOffsets();
+    all[paper] = { x, y };
+    localStorage.setItem(STK_CFG_KEY, JSON.stringify(all));
+  } catch(e){}
+};
+
+window._stickerItems = [];
+window._stickerToday = '';
+
 window.openStickerPreview = async function(tbodyId = 'proj-detail-tbody', optionId = 'bulk-print-option-proj') {
     const sel = window.getSelectedRows(tbodyId);
     if(!sel.length) { await window.customAlert('인쇄할 장비를 리스트에서 체크해주세요.', '선택 오류'); return; }
@@ -4444,7 +4537,6 @@ window.openStickerPreview = async function(tbodyId = 'proj-detail-tbody', option
     rawItems.forEach(item => {
         const hasSn = window.hasSerial(item.serial_number);
         const stock = parseInt(item.current_stock) || 0;
-
         if (!hasSn && stock > 1) {
             if (bulkOption === 'multi') {
                 for(let i=0; i<stock; i++) finalItems.push({...item, print_qty_label: false});
@@ -4456,109 +4548,173 @@ window.openStickerPreview = async function(tbodyId = 'proj-detail-tbody', option
         }
     });
 
-    const previewContainer = document.getElementById('stickerPreviewContent');
-    const printContainer   = document.getElementById('printArea');
-    previewContainer.innerHTML = '';
-    printContainer.innerHTML   = '';
-
     const now = new Date();
-    const todayPrint = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
-    const ITEMS_PER_PAGE = 10;   // 2열 x 5행
-    const totalPages = Math.ceil(finalItems.length / ITEMS_PER_PAGE);
+    window._stickerToday = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+    window._stickerItems = finalItems;
 
-    for (let p = 0; p < totalPages; p++) {
-        const pageItems = finalItems.slice(p * ITEMS_PER_PAGE, (p + 1) * ITEMS_PER_PAGE);
+    // 용지는 매번 A4로 시작, 보정값은 저장된 값을 불러온다
+    const paperSel = document.getElementById('stk-paper');
+    if(paperSel && !window.STICKER_PAPERS[paperSel.value]) paperSel.value = 'a4';
+    window.applySavedOffsetToInputs();
 
-        // ── A4 한 장을 "한 번만" 만든다 (인쇄용 원본)
-        const printPage = document.createElement('div');
-        printPage.className = 'sticker-page';
-
-        pageItems.forEach((item) => {
-            const snText  = window.hasSerial(item.serial_number) ? item.serial_number : 'N/A';
-            let snHtml = window.esc(snText);
-            if (item.print_qty_label) {
-                snHtml = `<span style="color:#e53935; font-weight:bold;">N/A (총 ${item.label_qty}개)</span>`;
-            }
-
-            const stickerHTML = `
-                <div class="st-title"><span style="color:#1a6ea8;">NOKIA</span><span style="color:#666; font-size:12px; font-weight:600; display:flex; align-items:center;">🖨️ ${todayPrint}</span></div>
-                <div class="st-proj">📁 ${window.esc(item.project_name || '미지정')}</div>
-                <div class="st-group">[${window.esc(item.equip_group || '-')}]</div>
-                <div class="st-name" title="${window.esc(item.part_name || '')}">${window.esc(item.part_name || '')}</div>
-                <div class="st-pn">P/N: ${window.esc(item.part_number || '')}</div>
-                <div class="st-sn">S/N: ${snHtml}</div>
-            `;
-            const sticker = document.createElement('div');
-            sticker.className = 'sticker';
-            // [Ver.9.1] 프로젝트명+품명 길이에 따라 폰트 자동 축소 단계 클래스 부여.
-            //   내용이 많을수록 sticker-fit-1 → -2 → -3 으로 글자를 줄여 잘림 방지.
-            const projLen = (item.project_name || '').length;
-            const nameLen = (item.part_name || '').length;
-            const contentScore = projLen + nameLen;
-            if (contentScore > 45 || projLen > 28)      sticker.classList.add('sticker-fit-3');
-            else if (contentScore > 32 || projLen > 20) sticker.classList.add('sticker-fit-2');
-            else if (contentScore > 22 || projLen > 14) sticker.classList.add('sticker-fit-1');
-            sticker.innerHTML = stickerHTML;
-            printPage.appendChild(sticker);
-        });
-
-        printContainer.appendChild(printPage);
-    }
-
-    // ── [Ver.8.7] 미리보기를 iframe으로 렌더 (인쇄물과 100% 동일) ──────────
-    //   이전: printPage를 복제해 transform:scale로 축소 → mm/px 환산 차이로
-    //         행 간격이 붙어 보이는 문제가 있었다.
-    //   지금: 인쇄에 쓰는 것과 똑같은 HTML(printArea) + STICKER_CSS를 iframe에
-    //         그대로 주입한다. iframe 자체를 scale로 축소해 모달에 맞추므로,
-    //         "보이는 것 = 인쇄되는 것"이 물리적으로 보장된다.
-    // --------------------------------------------------------------------
-    const previewIframe = document.createElement('iframe');
-    previewIframe.className = 'preview-iframe';
-    previewContainer.appendChild(previewIframe);
-
-    // ── [Ver.9.0] 백지 미리보기 수정 ────────────────────────────────────
-    //   이전: 모달이 아직 display:none 인 상태에서 iframe에 내용을 write 했다.
-    //         display:none 컨테이너의 iframe은 contentDocument가 비어버려
-    //         모달을 연 뒤 회색 백지로 보였다. (실제 인쇄는 별도 iframe이라 정상)
-    //   지금: 모달을 "먼저 표시(shown.bs.modal)"한 뒤에 iframe 문서를 write 한다.
-    // --------------------------------------------------------------------
-    const renderPreviewDoc = () => {
-        const pvDoc = previewIframe.contentWindow.document;
-        pvDoc.open();
-        pvDoc.write('<!DOCTYPE html><html><head><meta charset="UTF-8">');
-        pvDoc.write('<style>');
-        pvDoc.write(`
-            html,body { margin:0; padding:0; background:#fff;
-                        font-family:'Malgun Gothic','맑은 고딕',sans-serif; }
-            .sticker-page { box-shadow: 0 0 0 1px #ccc; margin-bottom: 4mm; }
-        `);
-        pvDoc.write(STICKER_CSS);
-        pvDoc.write('</style></head><body>');
-        pvDoc.write(printContainer.innerHTML);   // 인쇄용 원본을 그대로
-        pvDoc.write('</body></html>');
-        pvDoc.close();
-        // [Ver.9.1] 실측 안전장치: 길이추정으로도 넘치는 스티커는 한 단계 더 축소
-        try { window.autoFitStickers(pvDoc); } catch(e){}
-        // 내용에 맞춰 iframe 높이 조정 (여러 번 시도 — 폰트 로딩 반영)
-        const fit = () => { try {
-            const body = previewIframe.contentWindow.document.body;
-            if(body && body.scrollHeight) previewIframe.style.height = body.scrollHeight + 'px';
-        } catch(e){} };
-        fit(); setTimeout(fit, 120); setTimeout(fit, 400);
-    };
+    window.renderStickerSheets();
 
     const modalEl = document.getElementById('stickerPrintModal');
-    // 모달이 완전히 표시된 뒤 iframe 문서를 렌더 (한 번만)
-    modalEl.addEventListener('shown.bs.modal', renderPreviewDoc, { once: true });
+    // 모달이 완전히 표시된 뒤 iframe 문서를 렌더 (한 번만) — [Ver.9.0] 백지 방지
+    modalEl.addEventListener('shown.bs.modal', () => window.renderStickerPreview(), { once: true });
     window.openModalSafe(modalEl, {backdrop: 'static'});
-
-    // 혹시 shown 이벤트가 안 오는 환경 대비 (이미 열려있는 경우 등) 보조 트리거
     setTimeout(() => {
         try {
-            const pv = previewIframe.contentWindow.document;
-            if(!pv || !pv.body || pv.body.children.length === 0) renderPreviewDoc();
-        } catch(e){ renderPreviewDoc(); }
+            const ifr = document.querySelector('#stickerPreviewContent .preview-iframe');
+            const pv = ifr && ifr.contentWindow.document;
+            if(!pv || !pv.body || pv.body.children.length === 0) window.renderStickerPreview();
+        } catch(e){ window.renderStickerPreview(); }
     }, 350);
+};
+
+window.getStickerCfg = function(){
+  const key = document.getElementById('stk-paper')?.value || 'a4';
+  const paper = window.STICKER_PAPERS[key] || window.STICKER_PAPERS.a4;
+  const clamp = (v) => Math.max(-10, Math.min(10, parseFloat(v) || 0));
+  return {
+    key, paper,
+    offX: clamp(document.getElementById('stk-offx')?.value),
+    offY: clamp(document.getElementById('stk-offy')?.value),
+    outline: !!document.getElementById('stk-outline')?.checked
+  };
+};
+
+window.applySavedOffsetToInputs = function(){
+  const key = document.getElementById('stk-paper')?.value || 'a4';
+  const saved = window.loadStickerOffsets()[key] || { x:0, y:0 };
+  const ix = document.getElementById('stk-offx'), iy = document.getElementById('stk-offy');
+  if(ix) ix.value = saved.x || 0;
+  if(iy) iy.value = saved.y || 0;
+};
+
+// 용지를 바꾸면 그 용지의 저장된 보정값을 불러오고, 보정값을 바꾸면 저장한다
+window._stkLastPaper = 'a4';
+window.onStickerCfgChange = function(){
+  const cur = document.getElementById('stk-paper')?.value || 'a4';
+  if(cur !== window._stkLastPaper){
+    window._stkLastPaper = cur;
+    window.applySavedOffsetToInputs();
+  } else {
+    const c = window.getStickerCfg();
+    window.saveStickerOffset(c.key, c.offX, c.offY);
+  }
+  window.renderStickerSheets();
+  window.renderStickerPreview();
+};
+
+window.resetStickerOffset = function(){
+  document.getElementById('stk-offx').value = 0;
+  document.getElementById('stk-offy').value = 0;
+  window.onStickerCfgChange();
+};
+
+// 스티커 1장의 내용 (A4 = 기존 6줄형, 라벨 = 압축 4줄형)
+window.buildStickerEl = function(item, paper){
+  const snText = window.hasSerial(item.serial_number) ? item.serial_number : 'N/A';
+  let snHtml = window.esc(snText);
+  if (item.print_qty_label) {
+    snHtml = `<span style="color:#e53935; font-weight:bold;">N/A (총 ${item.label_qty}개)</span>`;
+  }
+  const sticker = document.createElement('div');
+  sticker.className = 'sticker';
+  const today = window._stickerToday;
+
+  if (paper.label) {
+    // [B안] 압축형: NOKIA·날짜 / 프로젝트 / [장비군] 품명 / P/N · S/N
+    sticker.classList.add('compact');
+    sticker.innerHTML = `
+      <div class="st-c-title"><span class="nk">NOKIA</span><span class="dt">${today}</span></div>
+      <div class="st-c-line st-c-proj">📁 ${window.esc(item.project_name || '미지정')}</div>
+      <div class="st-c-line st-c-name"><span class="grp">[${window.esc(item.equip_group || '-')}]</span> ${window.esc(item.part_name || '')}</div>
+      <div class="st-c-line st-c-code">P/N ${window.esc(item.part_number || '')} · S/N ${snHtml}</div>`;
+    return sticker;
+  }
+
+  sticker.innerHTML = `
+      <div class="st-title"><span style="color:#1a6ea8;">NOKIA</span><span style="color:#666; font-size:12px; font-weight:600; display:flex; align-items:center;">🖨️ ${today}</span></div>
+      <div class="st-proj">📁 ${window.esc(item.project_name || '미지정')}</div>
+      <div class="st-group">[${window.esc(item.equip_group || '-')}]</div>
+      <div class="st-name" title="${window.esc(item.part_name || '')}">${window.esc(item.part_name || '')}</div>
+      <div class="st-pn">P/N: ${window.esc(item.part_number || '')}</div>
+      <div class="st-sn">S/N: ${snHtml}</div>`;
+  // [Ver.9.1] 프로젝트명+품명 길이에 따라 폰트 자동 축소 단계 클래스 부여
+  const projLen = (item.project_name || '').length;
+  const nameLen = (item.part_name || '').length;
+  const contentScore = projLen + nameLen;
+  if (contentScore > 45 || projLen > 28)      sticker.classList.add('sticker-fit-3');
+  else if (contentScore > 32 || projLen > 20) sticker.classList.add('sticker-fit-2');
+  else if (contentScore > 22 || projLen > 14) sticker.classList.add('sticker-fit-1');
+  return sticker;
+};
+
+// 선택한 용지에 맞춰 인쇄용 원본(printArea)을 만든다
+window.renderStickerSheets = function(){
+  const cfg = window.getStickerCfg();
+  const P = cfg.paper;
+  const items = window._stickerItems || [];
+  const per = P.cols * P.rows;
+  const totalPages = Math.max(1, Math.ceil(items.length / per));
+  const printContainer = document.getElementById('printArea');
+  printContainer.innerHTML = '';
+
+  // 보정값은 여백(padding)에 더한다 → 페이지 크기는 그대로라 축소가 생기지 않음
+  const pt = Math.max(0, P.top  + cfg.offY);
+  const pl = Math.max(0, P.left + cfg.offX);
+
+  for (let p = 0; p < totalPages; p++) {
+    const pageItems = items.slice(p * per, (p + 1) * per);
+    const page = document.createElement('div');
+    page.className = 'sticker-page ' + (P.label ? 'paper-label' : 'paper-a4') + (cfg.outline ? ' show-outline' : '');
+    page.style.cssText =
+      `--cols:${P.cols};--rows:${P.rows};--lw:${P.lw}mm;--lh:${P.lh}mm;` +
+      `--gx:${P.gx}mm;--gy:${P.gy}mm;--pt:${pt}mm;--pl:${pl}mm;` +
+      (P.fs ? `--fs:${P.fs}pt;` : '');
+    pageItems.forEach(item => page.appendChild(window.buildStickerEl(item, P)));
+    printContainer.appendChild(page);
+  }
+
+  const title = document.getElementById('sticker-modal-title');
+  if(title) title.textContent = `🖨️ 장비 스티커 인쇄 미리보기 — ${P.name} (${P.cols}열×${P.rows}행, ${per}칸)`;
+  const info = document.getElementById('stk-info');
+  if(info) info.textContent = `스티커 ${items.length}장 · 용지 ${totalPages}매`;
+};
+
+// 미리보기 iframe에 인쇄용 원본을 그대로 그린다 (인쇄물과 100% 동일)
+window.renderStickerPreview = function(){
+  const previewContainer = document.getElementById('stickerPreviewContent');
+  const printContainer   = document.getElementById('printArea');
+  previewContainer.innerHTML = '';
+  const previewIframe = document.createElement('iframe');
+  previewIframe.className = 'preview-iframe';
+  previewContainer.appendChild(previewIframe);
+
+  const pvDoc = previewIframe.contentWindow.document;
+  pvDoc.open();
+  pvDoc.write('<!DOCTYPE html><html><head><meta charset="UTF-8">');
+  pvDoc.write('<style>');
+  pvDoc.write(`
+      html,body { margin:0; padding:0; background:#fff;
+                  font-family:'Malgun Gothic','맑은 고딕',sans-serif; }
+      .sticker-page { box-shadow: 0 0 0 1px #ccc; margin-bottom: 4mm; }
+  `);
+  pvDoc.write(STICKER_CSS);
+  // 화면 전용: 라벨지는 칸 위치가 보이도록 연한 테두리를 표시 (인쇄에는 안 나감)
+  pvDoc.write('.paper-label .sticker{ box-shadow: inset 0 0 0 1px #c9d6e3; }');
+  pvDoc.write('</style></head><body>');
+  pvDoc.write(printContainer.innerHTML);
+  pvDoc.write('</body></html>');
+  pvDoc.close();
+  try { window.autoFitStickers(pvDoc); } catch(e){}
+  const fit = () => { try {
+      const body = previewIframe.contentWindow.document.body;
+      if(body && body.scrollHeight) previewIframe.style.height = body.scrollHeight + 'px';
+  } catch(e){} };
+  fit(); setTimeout(fit, 120); setTimeout(fit, 400);
 };
 
 window.executeStickerPrint = function() {
@@ -4608,8 +4764,10 @@ window.executeStickerPrint = function() {
     doc.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>스티커 인쇄</title>');
     doc.write('<style>');
     doc.write(`
-        @page { size: A4 portrait; margin: 0; }
-        body { margin: 0; padding: 0; background-color: #fff;
+        /* [Ver.10.6] 99% 축소 방지: 용지를 mm로 명시 + 본문 폭을 용지 폭에 고정 */
+        @page { size: 210mm 297mm; margin: 0; }
+        html { margin: 0; padding: 0; width: 210mm; -webkit-text-size-adjust: 100%; }
+        body { margin: 0; padding: 0; width: 210mm; background-color: #fff;
                font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
                -webkit-print-color-adjust: exact; color-adjust: exact; print-color-adjust: exact; }
     `);
