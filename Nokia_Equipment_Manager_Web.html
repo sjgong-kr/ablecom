@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NOKIA 장비 스마트 재고관리 시스템 Ver.10.6</title>
+<title>NOKIA 장비 스마트 재고관리 시스템 Ver.10.9</title>
 
 <!-- Bootstrap 5 -->
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -230,7 +230,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
   <div id="login-box">
     <div class="login-logo">📡</div>
     <h2>NOKIA 장비 스마트 재고관리</h2>
-    <div class="login-sub">Nokia Equipment Manager Web Ver.10.6</div>
+    <div class="login-sub">Nokia Equipment Manager Web Ver.10.9</div>
 
     <div class="mb-3 text-start">
       <label class="form-label" for="login-id">아이디</label>
@@ -284,7 +284,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
 <!-- 헤더 -->
 <div id="app-header-wrap">
 <div id="app-header">
-  <h1>📡 NOKIA 장비 스마트 재고관리 시스템 <span style="font-size:0.7em; font-weight:normal; opacity:0.8;">Ver.10.6 (스티커 용지 선택: A4·폼텍 3107/3109/3219)</span></h1>
+  <h1>📡 NOKIA 장비 스마트 재고관리 시스템 <span style="font-size:0.7em; font-weight:normal; opacity:0.8;">Ver.10.9 (Firestore 읽기 절감 · 변경분 동기화)</span></h1>
   <div class="d-flex align-items-center gap-2">
     <span id="current-user-badge" class="text-white small fw-bold"></span>
     <button class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:11px;" onclick="window.openPwChange(false)">🔑 비밀번호 변경</button>
@@ -418,7 +418,8 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
     <!-- 1. 전체 현황 -->
     <div class="tab-pane fade show active" id="inv-detail">
       <div class="d-flex gap-2 align-items-center mb-2 flex-wrap">
-        <button class="btn btn-sm btn-outline-info" onclick="window.loadInventory()">🔄 데이터 새로고침</button>
+        <button class="btn btn-sm btn-outline-info" onclick="window.loadInventory()" title="마지막 동기화 이후 바뀐 장비만 받아옵니다 (읽기 몇 회)">🔄 데이터 새로고침</button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="window.fullResyncInventory()" title="이 PC 저장본을 버리고 전체를 다시 받습니다 (재고 수만큼 읽기)">⟳ 전체 재동기화</button>
         <span class="ms-2">🔍 통합 검색:</span>
         <input type="text" id="search-sn" class="form-control form-control-sm" placeholder="S/N, P/N, 품명, 프로젝트명 입력" style="width:250px" onkeydown="if(event.key==='Enter') window.renderInventoryTable()">
         <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('search-sn').value=''; window.renderInventoryTable()">✕ 초기화</button>
@@ -563,14 +564,50 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
 <div class="tab-pane fade" id="tab-logs">
   <div class="d-flex gap-2 align-items-center mb-2">
     <button class="btn btn-sm btn-outline-info" onclick="window.loadLogs()">🔄 이력 새로고침</button>
-    <button class="btn btn-sm btn-success" onclick="window.exportLogsExcel()">📤 이력 전체 Excel 추출</button>
-    <span class="text-secondary small">(※ 화면에는 최근 200건만 표시됩니다. 전체 이력은 DB에 저장되며 Excel 추출로 확인할 수 있습니다.)</span>
+    <button class="btn btn-sm btn-success" onclick="window.openLogExportModal()">📤 기간 선택 Excel 추출</button>
+    <span class="text-secondary small" id="logs-count-info">(※ 최근 100건씩 표시합니다. 아래 '더 보기'로 100건씩 추가로 불러옵니다.)</span>
   </div>
   <div class="tbl-wrap" style="max-height: 600px;">
     <table class="inv-table" id="tbl-logs">
       <thead><tr><th>시간</th><th>작업자</th><th>구분</th><th>프로젝트</th><th>장비명 (P/N · S/N)</th><th>수량</th><th>상세내용</th></tr></thead>
-      <tbody id="logs-tbody"><tr><td colspan="6" class="text-center text-secondary py-4">🔄 '이력 새로고침'을 누르면 최근 작업 이력을 불러옵니다.</td></tr></tbody>
+      <tbody id="logs-tbody"><tr><td colspan="7" class="text-center text-secondary py-4">🔄 '이력 새로고침'을 누르면 최근 작업 이력을 불러옵니다.</td></tr></tbody>
     </table>
+  </div>
+  <!-- [Ver.10.7] 이력 더 보기 (100건씩) -->
+  <div class="text-center mt-2">
+    <button class="btn btn-sm btn-outline-primary px-4" id="logs-more-btn" style="display:none;" onclick="window.loadLogs(false, true)">⬇️ 100건 더 보기</button>
+  </div>
+</div>
+
+<!-- [Ver.10.7] 작업 이력 기간 선택 추출 모달 -->
+<div class="modal fade" id="logExportModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#2e7d32;">
+        <h6 class="modal-title text-white">📤 작업 이력 Excel 추출 — 기간 선택</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info py-2 small mb-3">
+          💡 선택한 기간의 이력만 서버에서 읽습니다. <b>이력 1건 = Firestore 읽기 1회</b>이므로 필요한 기간만 고르면 사용량이 크게 줄어듭니다.
+        </div>
+        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="logRange" id="lr-today" value="today" checked onchange="window.onLogRangeChange()"><label class="form-check-label" for="lr-today">오늘</label></div>
+        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="logRange" id="lr-week" value="week" onchange="window.onLogRangeChange()"><label class="form-check-label" for="lr-week">최근 7일 (오늘 포함)</label></div>
+        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="logRange" id="lr-month" value="month" onchange="window.onLogRangeChange()"><label class="form-check-label" for="lr-month">이번 달</label></div>
+        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="logRange" id="lr-custom" value="custom" onchange="window.onLogRangeChange()"><label class="form-check-label" for="lr-custom">기간 지정</label></div>
+        <div class="d-flex gap-2 align-items-center ms-4 mb-2">
+          <input type="date" id="lr-from" class="form-control form-control-sm" style="width:150px;" disabled>
+          <span>~</span>
+          <input type="date" id="lr-to" class="form-control form-control-sm" style="width:150px;" disabled>
+        </div>
+        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="logRange" id="lr-all" value="all" onchange="window.onLogRangeChange()"><label class="form-check-label text-danger" for="lr-all">전체 (⚠️ 모든 이력을 읽음 — 읽기 사용량 큼)</label></div>
+        <div class="small text-secondary mt-3">※ '추출'을 누르면 먼저 해당 기간의 건수를 확인해서 알려드립니다. (건수 확인은 읽기 1회 수준)</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="window.exportLogsExcel()">📤 추출</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -786,7 +823,7 @@ th.filter-header { cursor: pointer; position: relative; padding-right: 20px !imp
 <div id="statusbar-wrap">
 <div id="statusbar">
   <span id="status-left">✅ 준비됨</span>
-  <span>Created by pokarekong@naver.com 2026-07 | Nokia Equipment Manager Web Ver.10.6 | Firestore: Nokia_Equipment/data</span>
+  <span>Created by pokarekong@naver.com 2026-07 | Nokia Equipment Manager Web Ver.10.9 | Firestore: Nokia_Equipment/data</span>
 </div>
 </div>
 
@@ -1374,11 +1411,15 @@ window.addEventListener('DOMContentLoaded', () => {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import {
   getFirestore, collection, doc, addDoc, setDoc, getDoc, getDocs,
-  deleteDoc, updateDoc, query, where, orderBy, limit, writeBatch
+  deleteDoc, updateDoc, query, where, orderBy, limit, writeBatch,
+  startAfter, getCountFromServer, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-// [Ver.7.8] 로그는 서버에서 최신순 N건만 가져온다 (읽기 과금 방지)
-const LOG_LIMIT = 200;   // [Ver.8.8] 화면 표시용 최근 건수 (DB엔 전부 저장, Excel은 전량 추출)
+// [Ver.10.7] 작업 이력은 100건씩 나눠 읽는다 ('더 보기'를 누를 때마다 100건 추가)
+//   이전(Ver.8.8): 탭을 열 때마다 최근 200건을 한 번에 읽었다.
+const LOG_PAGE = 100;
+let _logLastDoc = null;     // 마지막으로 읽은 이력 문서 (다음 페이지 시작점)
+let _logShown   = 0;        // 화면에 표시 중인 이력 건수
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD5-AJDFJKsneHyqH70SlNU9VixDAHl3o",
@@ -1820,31 +1861,170 @@ document.addEventListener('click', function(e) {
 // ── 데이터베이스 로드 ──
 // [Ver.7.8] 미사용 죽은 함수 fetchMasterCache() 제거됨
 
-window.loadInventory = async function(silent=false){
-  // [Ver.8.2] silent=true 면 자체 스피너를 켜지 않는다(호출자가 이미 로딩 표시 중).
-  //           → 로그인/수정 시 스피너가 여러 번 껐다 켜지는 깜빡임 제거.
-  if(!silent) window.showLoading('재고 로딩 중...');
-  try {
-    const snap = await getDocs(collection(db,'Nokia_Equipment','data','equipment'));
-    let docsData = snap.docs.map(d => ({id:d.id, ...d.data()}));
-    
-    docsData.sort((a,b)=>{
-        const tA = a.created_at || a.inbound_date || '';
-        const tB = b.created_at || b.inbound_date || '';
-        return tA.localeCompare(tB);
-    });
+// ==========================================================================
+// [Ver.10.7] 저장 후 "재고 전체 다시 읽기" 제거 — 바뀐 장비만 화면에 반영
+//   이전: 저장 1번마다 equipment 전체(수천 건)를 다시 읽었다 → 읽기 사용량의 주범.
+//   지금: Firestore에 쓴 내용을 메모리(allInventory)에도 똑같이 반영한다 → 읽기 0회.
+//   ※ 다른 사람이 동시에 고친 내용은 '🔄 데이터 새로고침'을 누르면 보인다.
+//   ※ [Ver.10.9] 새로고침도 이제 "바뀐 장비만" 받아오므로 읽기가 거의 들지 않는다.
+// ==========================================================================
 
-    // [Ver.9.5] 필터/표시용 사용상태 라벨 (필터 팝업은 문자열 값 기준으로 동작)
-    allInventory = docsData.map((d,i)=>({
-      _rowNum: i+1, ...d,
-      usable_label: (d.usable === false) ? '사용불가' : '사용가능'
-    }));
-    
-    window.renderInventoryTable();
-    window.renderStatsTable();
-    window.renderProjList();
-    if(typeof window.renderDashboard === 'function') window.renderDashboard();   // [Ver.10.0] 재고 변경 시 대시보드 갱신
-    window.setStatus(`🔄 재고 새로고침 완료 — 총 ${allInventory.length}건`);
+// 원본 문서 배열 → allInventory (정렬·순번·라벨). 새로고침과 완전히 같은 결과를 만든다.
+window.rebuildInventory = function(docsData){
+  const list = docsData.slice();
+  list.sort((a,b)=>{
+    const tA = a.created_at || a.inbound_date || '';
+    const tB = b.created_at || b.inbound_date || '';
+    const c = tA.localeCompare(tB);
+    if(c) return c;
+    // [Ver.10.9] 같은 날짜면 문서ID 순 (서버가 돌려주는 순서와 동일 → 저장본/서버 어느 쪽이든 순번이 같다)
+    const ia = String(a.id), ib = String(b.id);
+    return ia < ib ? -1 : (ia > ib ? 1 : 0);
+  });
+  // [Ver.9.5] 필터/표시용 사용상태 라벨 (필터 팝업은 문자열 값 기준으로 동작)
+  allInventory = list.map((d,i)=>({
+    _rowNum: i+1, ...d,
+    usable_label: (d.usable === false) ? '사용불가' : '사용가능'
+  }));
+};
+
+// 재고가 바뀌었을 때 다시 그려야 하는 화면들
+window.refreshInventoryViews = function(){
+  window.renderInventoryTable();
+  window.renderStatsTable();
+  window.renderProjList();
+  if(typeof window.renderDashboard === 'function') window.renderDashboard();   // [Ver.10.0]
+};
+
+// 저장한 내용을 메모리에 반영한다 (서버 읽기 없음)
+//   updates: { 문서ID: {바뀐 필드} }   adds: [{id, data}]   deletes: [문서ID]
+window.applyLocalInventory = function({updates = {}, adds = [], deletes = []} = {}){
+  const delSet = new Set(deletes.map(String));
+  // 화면용 필드(_rowNum, usable_label)는 빼고 원본 데이터만 꺼낸다
+  let docsData = allInventory
+    .filter(r => !delSet.has(String(r.id)))
+    .map(r => {
+      const { _rowNum, usable_label, ...raw } = r;
+      const patch = updates[r.id];
+      return patch ? { ...raw, ...patch } : raw;
+    });
+  adds.forEach(a => docsData.push({ id: a.id, ...a.data }));
+  window.rebuildInventory(docsData);
+  window.refreshInventoryViews();
+};
+
+// ==========================================================================
+// [Ver.10.9] 재고 "변경분만 받기" 동기화
+//   · 이 PC의 브라우저(IndexedDB)에 재고 전체를 저장해 둔다.
+//   · 접속할 때는 "마지막 동기화 이후 바뀐 장비"만 서버에서 읽는다.
+//       바뀐 장비  : equipment 의 updated_at(서버 시각) > 마지막 동기화 시각
+//       삭제된 장비: equipment_deleted(삭제 기록) 의 deleted_at > 마지막 동기화 시각
+//   · 처음 접속, 저장본이 7일 넘게 오래됨, '전체 재동기화' 버튼 → 전체 읽기
+//   ⚠️ 그래서 장비를 쓰는 모든 곳은 updated_at 을 함께 기록해야 한다 (window.stamp)
+// ==========================================================================
+const INV_CACHE_DB   = 'nokia_inv_cache';
+const INV_CACHE_KEY  = 'openzeroc/Nokia_Equipment/equipment';
+const INV_CACHE_VER  = 1;
+const INV_FULL_EVERY = 7 * 24 * 60 * 60 * 1000;   // 7일마다 한 번은 전체 확인(안전장치)
+const SYNC_MARGIN_MS = 5000;                       // 경계 시각 여유(같은 문서 몇 건 더 읽어 누락 방지)
+
+// 쓰기 데이터에 서버 수정시각을 붙인다
+window.stamp = function(data){ return { ...data, updated_at: serverTimestamp() }; };
+
+// 삭제 기록(tombstone) — 다른 PC가 "이 장비가 지워졌다"는 걸 알 수 있게 남긴다
+window.tombRef = function(id){ return doc(db,'Nokia_Equipment','data','equipment_deleted', String(id)); };
+window.tombData = function(){ return { deleted_at: serverTimestamp(), user_id: (window.currentUser?.id || '') }; };
+
+// ── IndexedDB 아주 작은 도우미 (localStorage는 5MB 제한이라 2,500건 저장에 부적합) ──
+window.invCacheOpen = function(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open(INV_CACHE_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror   = () => reject(req.error);
+  });
+};
+window.invCacheGet = async function(){
+  try {
+    const dbi = await window.invCacheOpen();
+    return await new Promise((resolve)=>{
+      const r = dbi.transaction('kv','readonly').objectStore('kv').get(INV_CACHE_KEY);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror   = () => resolve(null);
+    });
+  } catch(e){ console.warn('[invCache] 읽기 실패', e); return null; }
+};
+window.invCacheSet = async function(val){
+  try {
+    const dbi = await window.invCacheOpen();
+    await new Promise((resolve)=>{
+      const tx = dbi.transaction('kv','readwrite');
+      tx.objectStore('kv').put(val, INV_CACHE_KEY);
+      tx.oncomplete = resolve; tx.onerror = resolve;
+    });
+  } catch(e){ console.warn('[invCache] 저장 실패', e); }
+};
+
+// Firestore 문서 → 저장 가능한 평범한 객체 (Timestamp → 밀리초 숫자)
+window.docToPlain = function(d){
+  const data = { id: d.id, ...d.data() };
+  if(data.updated_at && typeof data.updated_at.toMillis === 'function') data.updated_at = data.updated_at.toMillis();
+  return data;
+};
+
+window.syncInventory = async function(forceFull=false){
+  const eqRef = collection(db,'Nokia_Equipment','data','equipment');
+  const cache = forceFull ? null : await window.invCacheGet();
+  const now = Date.now();
+  const useDelta = cache && cache.ver === INV_CACHE_VER && Array.isArray(cache.docs)
+                   && (now - (cache.fullAt || 0)) < INV_FULL_EVERY;
+
+  if(!useDelta){
+    // ── 전체 읽기 ──
+    const snap = await getDocs(eqRef);
+    const docs = snap.docs.map(window.docToPlain);
+    const lastSync = docs.reduce((m,d)=> Math.max(m, +d.updated_at || 0), 0);
+    await window.invCacheSet({ ver: INV_CACHE_VER, docs, lastSync, fullAt: now });
+    return { docs, mode: 'full', reads: snap.docs.length, changed: snap.docs.length, removed: 0 };
+  }
+
+  // ── 변경분만 읽기 ──
+  const since = Timestamp.fromMillis(Math.max(0, (cache.lastSync || 0) - SYNC_MARGIN_MS));
+  const [chSnap, delSnap] = await Promise.all([
+    getDocs(query(eqRef, where('updated_at','>', since))),
+    getDocs(query(collection(db,'Nokia_Equipment','data','equipment_deleted'), where('deleted_at','>', since)))
+  ]);
+  const map = new Map(cache.docs.map(d => [String(d.id), d]));
+  let lastSync = cache.lastSync || 0;
+  chSnap.docs.forEach(d => {
+    const p = window.docToPlain(d);
+    map.set(String(p.id), p);
+    lastSync = Math.max(lastSync, +p.updated_at || 0);
+  });
+  delSnap.docs.forEach(d => {
+    map.delete(String(d.id));
+    const t = d.data().deleted_at;
+    if(t && typeof t.toMillis === 'function') lastSync = Math.max(lastSync, t.toMillis());
+  });
+  const docs = [...map.values()];
+  await window.invCacheSet({ ver: INV_CACHE_VER, docs, lastSync, fullAt: cache.fullAt });
+  // 빈 결과도 쿼리당 읽기 1회로 계산된다
+  const reads = Math.max(1, chSnap.docs.length) + Math.max(1, delSnap.docs.length);
+  return { docs, mode: 'delta', reads, changed: chSnap.docs.length, removed: delSnap.docs.length };
+};
+
+// silent=true : 바깥에서 이미 스피너를 켠 경우
+// forceFull=true : 저장본을 무시하고 전체 다시 받기
+window.loadInventory = async function(silent=false, forceFull=false){
+  if(!silent) window.showLoading(forceFull ? '재고 전체 다시 받는 중...' : '재고 동기화 중...');
+  try {
+    const r = await window.syncInventory(forceFull);
+    window.rebuildInventory(r.docs);
+    window.refreshInventoryViews();
+    window._lastInvSyncMsg = (r.mode === 'full')
+      ? `🔄 재고 전체 동기화 — 총 ${allInventory.length}건 (읽기 ${r.reads}회)`
+      : `⚡ 재고 변경분 동기화 — 바뀜 ${r.changed}건 · 삭제 ${r.removed}건 · 총 ${allInventory.length}건 (읽기 ${r.reads}회)`;
+    window.setStatus(window._lastInvSyncMsg);
   } catch(e){
     console.error('[loadInventory]', e);
     window.setStatus('❌ 재고 로딩 실패');
@@ -1852,96 +2032,115 @@ window.loadInventory = async function(silent=false){
   } finally { if(!silent) window.hideLoading(); }
 };
 
-window.loadLogs = async function(silent=false){
+// '전체 재동기화' 버튼
+window.fullResyncInventory = async function(){
+  const ok = await window.customConfirm(
+    `이 PC에 저장된 재고를 버리고 서버에서 전체(${allInventory.length.toLocaleString()}건 정도)를 다시 받습니다.\n읽기 사용량이 그만큼 듭니다.\n\n화면 재고가 실제와 다를 때만 사용하세요. 계속하시겠습니까?`,
+    '전체 재동기화');
+  if(!ok) return;
+  try { await window.loadInventory(false, true); }
+  catch(e){ await window.customAlert(window.explainFirebaseError(e), '오류'); }
+};
+
+window.buildLogRowHtml = function(l){
+  const logColorMap = {'입고':'#e3f2fd','출고':'#fff8e1','재고삭제':'#ffebee','재고수정':'#f3e5f5'};
+  const r = allInventory.find(x=>x.id===l.ref_equip_id)||{};
+  const name = `[${r.equip_group||''}] ${r.part_name||'(삭제된 장비)'} ${r.serial_number?'(S/N:'+r.serial_number+')':r.part_number?'(P/N:'+r.part_number+')':''}`;
+  const projName = r.project_name || '-';
+  const bg = logColorMap[l.action_type]||'';
+
+  let qtyDisplay = `${l.qty_changed}개`;
+  let qtyColor = '#666';
+  if (l.action_type === '재고수정' && l.qty_changed > 0) { qtyDisplay = `+${l.qty_changed}개`; qtyColor = '#1976d2'; }
+  else if (l.qty_changed < 0) { qtyColor = '#d32f2f'; }
+
+  let displayTime = '';
+  const tsStr = l.timestamp ? String(l.timestamp) : '';
+  if (tsStr) {
+    let dObj = new Date(tsStr);
+    if (isNaN(dObj.getTime()) && tsStr.includes(' ')) dObj = new Date(tsStr.replace(' ', 'T'));
+    if (!isNaN(dObj.getTime())) {
+      const pad = n => String(n).padStart(2, '0');
+      displayTime = `${dObj.getFullYear()}-${pad(dObj.getMonth()+1)}-${pad(dObj.getDate())} ${pad(dObj.getHours())}:${pad(dObj.getMinutes())}:${pad(dObj.getSeconds())}`;
+    } else {
+      displayTime = window.esc(tsStr);
+    }
+  }
+
+  let detailHtml;
+  if (l.note_before !== undefined || l.note_after !== undefined) {
+    const before = window.esc(l.note_before || '(빈 값)');
+    const after  = window.esc(l.note_after  || '(빈 값)');
+    detailHtml = `<div style="font-size:12px;">${window.esc(l.note||'비고 변경')}</div>`
+      + `<div style="font-size:11px; margin-top:2px;">`
+      + `<span style="color:#d32f2f; text-decoration:line-through;">${before}</span>`
+      + ` <span style="color:#888;">➔</span> `
+      + `<span style="color:#1976d2; font-weight:bold;">${after}</span></div>`;
+  } else {
+    detailHtml = window.esc(l.note);
+  }
+
+  const _who = l.user_id ? window.esc(window.getUserDisplayName(l.user_id)) : '<span class="text-secondary">-</span>';
+  return `<tr style="background:${bg}">
+    <td>${displayTime}</td><td class="fw-bold">${_who}</td><td>${window.esc(l.action_type)}</td>
+    <td>${window.esc(projName)}</td>
+    <td>${window.esc(name)}</td><td class="text-center fw-bold" style="color:${qtyColor};">${qtyDisplay}</td><td>${detailHtml}</td>
+  </tr>`;
+};
+
+// [Ver.10.7] 전체 이력 건수 — count() 집계로 센다
+//   문서를 하나하나 읽지 않고 서버가 세어 준다. (1,000건당 읽기 1회로 계산)
+//   9,158건이면 이전 방식은 읽기 9,158회, 지금은 약 10회.
+window.updateLogCount = async function(){
+  const info = document.getElementById('logs-count-info');
+  try {
+    const cnt = await getCountFromServer(collection(db,'Nokia_Equipment','data','daily_logs'));
+    window._logTotalCount = cnt.data().count;
+    if(info) info.innerHTML = `DB 전체 이력 <b>${window._logTotalCount.toLocaleString()}</b>건 · 화면 표시 <b>${_logShown}</b>건 (100건씩 '더 보기')`;
+  } catch(e){
+    console.warn('[updateLogCount] 건수 조회 실패', e);
+  }
+};
+
+// [Ver.10.7] 작업 이력 로드 — 100건씩 나눠 읽기
+//   append=false : 처음부터 다시 (새로고침)
+//   append=true  : 마지막으로 읽은 문서 다음부터 100건 추가 ('더 보기')
+window.loadLogs = async function(silent=false, append=false){
   if(!silent) window.showLoading('이력 로딩 중...');
   try {
-    // ── [Ver.7.8] 서버측 정렬 + 개수 제한 ──────────────────────────────
-    // 이전: 컬렉션 "전량"을 내려받은 뒤 JS에서 slice(0,15000)
-    //       → 로그 1만건이면 접속 1회에 읽기 1만회 과금 (무료할당 하루 5만)
-    // 지금: orderBy(timestamp desc) + limit(LOG_LIMIT) 로 서버가 잘라서 보냄
-    //       → 몇 만 건이 쌓여도 읽기는 항상 LOG_LIMIT 이하로 고정
-    // ------------------------------------------------------------------
     const logsRef = collection(db,'Nokia_Equipment','data','daily_logs');
-    let snap;
-    try {
-      snap = await getDocs(query(logsRef, orderBy('timestamp','desc'), limit(LOG_LIMIT)));
-    } catch (idxErr) {
-      // 색인 미생성(failed-precondition) 등으로 실패하면 예전 방식으로 안전하게 폴백
-      console.warn('[loadLogs] 서버측 정렬 실패 → 전체 조회로 폴백합니다.', idxErr);
-      snap = await getDocs(logsRef);
+    if(!append){ _logLastDoc = null; _logShown = 0; }
+
+    const parts = [orderBy('timestamp','desc')];
+    if(append && _logLastDoc) parts.push(startAfter(_logLastDoc));
+    parts.push(limit(LOG_PAGE));
+    const snap = await getDocs(query(logsRef, ...parts));
+    // ※ 예전처럼 "실패하면 전체 조회로 폴백"은 하지 않는다 → 실수로 전량(수천 건) 읽는 일 차단
+
+    if(snap.docs.length) _logLastDoc = snap.docs[snap.docs.length - 1];
+    const html = snap.docs.map(d => window.buildLogRowHtml(d.data())).join('');
+
+    const tbody = document.getElementById('logs-tbody');
+    if(append) tbody.insertAdjacentHTML('beforeend', html);
+    else tbody.innerHTML = html || '<tr><td colspan="7" class="text-center text-secondary py-4">작업 이력이 없습니다.</td></tr>';
+    _logShown += snap.docs.length;
+
+    // 100건을 다 채워 받았으면 다음 페이지가 더 있을 수 있다
+    const moreBtn = document.getElementById('logs-more-btn');
+    if(moreBtn) moreBtn.style.display = (snap.docs.length === LOG_PAGE) ? 'inline-block' : 'none';
+
+    // 새로고침일 때만 전체 건수를 다시 센다 ('더 보기' 때는 숫자만 갱신)
+    if(!append) await window.updateLogCount();
+    else {
+      const info = document.getElementById('logs-count-info');
+      if(info && window._logTotalCount !== undefined)
+        info.innerHTML = `DB 전체 이력 <b>${window._logTotalCount.toLocaleString()}</b>건 · 화면 표시 <b>${_logShown}</b>건 (100건씩 '더 보기')`;
     }
-
-    let logs = snap.docs.map(d => d.data());
-
-    // timestamp 누락 문서 대비, 클라이언트에서도 한 번 더 정렬 + 안전 제한
-    logs.sort((a,b)=>{
-        const tA = a.timestamp || '';
-        const tB = b.timestamp || '';
-        return tB.localeCompare(tA);
-    });
-
-    logs = logs.slice(0, LOG_LIMIT);
-
-    const logColorMap = {'입고':'#e3f2fd','출고':'#fff8e1','재고삭제':'#ffebee','재고수정':'#f3e5f5'};
-    
-    let htmlContent = '';
-    logs.forEach(l => {
-      const r = allInventory.find(x=>x.id===l.ref_equip_id)||{};
-      const name = `[${r.equip_group||''}] ${r.part_name||'(삭제된 장비)'} ${r.serial_number?'(S/N:'+r.serial_number+')':r.part_number?'(P/N:'+r.part_number+')':''}`;
-      const projName = r.project_name || '-';   // [Ver.8.4] 프로젝트 열
-      const bg = logColorMap[l.action_type]||'';
-      
-      let qtyDisplay = `${l.qty_changed}개`;
-      let qtyColor = '#666';
-      if (l.action_type === '재고수정' && l.qty_changed > 0) {
-        qtyDisplay = `+${l.qty_changed}개`;
-        qtyColor = '#1976d2'; 
-      } else if (l.qty_changed < 0) {
-        qtyColor = '#d32f2f'; 
-      }
-      
-      let displayTime = '';
-      let tsStr = l.timestamp ? String(l.timestamp) : '';
-      if (tsStr) {
-        let dObj = new Date(tsStr);
-        if (isNaN(dObj.getTime()) && tsStr.includes(' ')) {
-            dObj = new Date(tsStr.replace(' ', 'T'));
-        }
-        if (!isNaN(dObj.getTime())) {
-            const pad = n => String(n).padStart(2, '0');
-            displayTime = `${dObj.getFullYear()}-${pad(dObj.getMonth()+1)}-${pad(dObj.getDate())} ${pad(dObj.getHours())}:${pad(dObj.getMinutes())}:${pad(dObj.getSeconds())}`;
-        } else {
-            displayTime = window.esc(tsStr); 
-        }
-      }
-
-      // [Ver.8.4] 상세내용: 비고 변경 로그면 "이전 → 이후"를 시각적으로 표시
-      let detailHtml;
-      if (l.note_before !== undefined || l.note_after !== undefined) {
-        const before = window.esc(l.note_before || '(빈 값)');
-        const after  = window.esc(l.note_after  || '(빈 값)');
-        detailHtml = `<div style="font-size:12px;">${window.esc(l.note||'비고 변경')}</div>`
-          + `<div style="font-size:11px; margin-top:2px;">`
-          + `<span style="color:#d32f2f; text-decoration:line-through;">${before}</span>`
-          + ` <span style="color:#888;">➔</span> `
-          + `<span style="color:#1976d2; font-weight:bold;">${after}</span></div>`;
-      } else {
-        detailHtml = window.esc(l.note);
-      }
-
-      // [Ver.10.2] 작업자를 아이디 대신 "표시 이름"으로 보여준다 (계정 삭제 시엔 아이디로 대체)
-      const _who = l.user_id ? window.esc(window.getUserDisplayName(l.user_id)) : '<span class="text-secondary">-</span>';
-      htmlContent += `<tr style="background:${bg}">
-        <td>${displayTime}</td><td class="fw-bold">${_who}</td><td>${window.esc(l.action_type)}</td>
-        <td>${window.esc(projName)}</td>
-        <td>${window.esc(name)}</td><td class="text-center fw-bold" style="color:${qtyColor};">${qtyDisplay}</td><td>${detailHtml}</td>
-      </tr>`;
-    });
-    
-    document.getElementById('logs-tbody').innerHTML = htmlContent;
-    window.setStatus(`🕒 이력 로딩 완료 (최근 ${logs.length}건)`);
+    window.setStatus(`🕒 이력 로딩 완료 (표시 ${_logShown}건, 이번에 읽은 문서 ${snap.docs.length}건)`);
   } catch(e) {
-    console.error(e);
+    console.error('[loadLogs]', e);
+    window.setStatus('❌ 이력 로딩 실패');
+    if(!silent) await window.customAlert(window.explainFirebaseError(e), '이력 로딩 오류');
   } finally { if(!silent) window.hideLoading(); }
 };
 
@@ -3256,13 +3455,24 @@ window.openStockChart = async function(){
 
   window.showLoading('이력 조회 중...');
   try {
+    // ── [Ver.10.7] 해당 장비들의 이력만 서버에서 골라 읽는다 ──────────────
+    //   이전: 그래프 1번 열 때마다 daily_logs "전체"(수천 건)를 읽고 브라우저에서 걸렀다.
+    //   지금: where('ref_equip_id','in',[...]) 로 이 P/N 장비의 이력만 읽는다.
+    //         'in' 조건은 한 번에 값 30개까지라 30개씩 나눠 조회한다.
+    //   ※ 예전 데이터 중 ID가 숫자로 저장된 경우도 찾도록 숫자형 값도 함께 넣는다.
     const logsRef = collection(db,'Nokia_Equipment','data','daily_logs');
-    let snap;
-    try { snap = await getDocs(query(logsRef, orderBy('timestamp','asc'))); }
-    catch(e){ snap = await getDocs(logsRef); }
-    const logs = snap.docs.map(d=>d.data())
-      .filter(l => idSet.has(String(l.ref_equip_id)))
-      .sort((a,b)=> String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
+    const idVals = [];
+    [...idSet].forEach(id => {
+      idVals.push(id);
+      if(/^\d+$/.test(id)) idVals.push(Number(id));
+    });
+    const logs = [];
+    for(let i = 0; i < idVals.length; i += 30){
+      const chunk = idVals.slice(i, i + 30);
+      const snap = await getDocs(query(logsRef, where('ref_equip_id','in', chunk)));
+      snap.docs.forEach(d => logs.push(d.data()));
+    }
+    logs.sort((a,b)=> String(a.timestamp||'').localeCompare(String(b.timestamp||'')));
 
     // ── 일자별 입고/출고 집계 ──────────────────────────────────────────
     //   '초기기록'은 엑셀 가져오기 시 기존 재고를 기록한 것으로, qty_changed가
@@ -3544,7 +3754,7 @@ window.editProjectName = async function() {
     try {
         const targets = allInventory.filter(r => r.project_name === selectedProjName);
         for(let t of targets) {
-             await updateDoc(doc(db, 'Nokia_Equipment', 'data', 'equipment', String(t.id)), { project_name: trimmedNewName });
+             await updateDoc(doc(db, 'Nokia_Equipment', 'data', 'equipment', String(t.id)), window.stamp({ project_name: trimmedNewName }));
         }
 
         window.setStatus(`✅ 프로젝트명 변경 완료: ${selectedProjName} ➔ ${trimmedNewName}`);
@@ -3552,7 +3762,10 @@ window.editProjectName = async function() {
         const oi = projOrder.indexOf(selectedProjName);
         if(oi !== -1){ projOrder[oi] = trimmedNewName; await window.saveProjOrder(); }
         selectedProjName = trimmedNewName; 
-        await window.loadInventory(true);
+        // [Ver.10.7] 전체 재읽기 대신 바뀐 장비만 메모리에 반영
+        const upd = {};
+        targets.forEach(t => { upd[t.id] = { project_name: trimmedNewName }; });
+        window.applyLocalInventory({ updates: upd });
         window.selectProject(trimmedNewName); 
         await window.customAlert('프로젝트명이 성공적으로 변경되었습니다.', '완료');
     } catch (e) {
@@ -3572,7 +3785,7 @@ window.addMaster = async function(){
     allMaster[pn]={part_name:name,equip_group:group};
     window.setStatus(`✨ 마스터 등록: ${pn} — ${name}`);
     window.clearMasterInputs();
-    await window.loadMaster(true);
+    window.renderMasterTable();   // [Ver.10.7] 마스터 전체 재읽기 제거 (allMaster는 위에서 이미 갱신)
   } catch(e){ await window.customAlert("오류: "+e.message, 'DB 오류'); } finally { window.hideLoading(); }
 };
 
@@ -3587,7 +3800,7 @@ window.updateMaster = async function(){
     await setDoc(doc(db,'Nokia_Equipment','data','product_master',pn),{part_name:name,equip_group:group});
     allMaster[pn]={part_name:name,equip_group:group};
     window.setStatus(`💾 마스터 수정: ${pn}`);
-    await window.loadMaster(true);
+    window.renderMasterTable();   // [Ver.10.7]
   } catch(e){ await window.customAlert("오류: "+e.message, 'DB 오류'); } finally { window.hideLoading(); }
 };
 
@@ -3602,7 +3815,7 @@ window.deleteMaster = async function(){
     delete allMaster[pn];
     window.setStatus(`🗑️ 마스터 삭제: ${pn}`);
     window.clearMasterInputs();
-    await window.loadMaster(true);
+    window.renderMasterTable();   // [Ver.10.7]
   } catch(e){ await window.customAlert("오류: "+e.message, 'DB 오류'); } finally { window.hideLoading(); }
 };
 
@@ -3823,20 +4036,24 @@ window.confirm_inbound_pending = async function(){
   window.showLoading('입고 처리 중...');
   try {
     const ts = window.getLogTime();
+    const added = [];   // [Ver.10.7] 메모리 반영용
     for(const item of valid_items) {
       if(item.pn && item.name) {
           await setDoc(doc(db,'Nokia_Equipment','data','product_master',item.pn),{
             part_name: item.name, equip_group: item.group
           });
+          allMaster[item.pn] = { part_name: item.name, equip_group: item.group };
       }
       
-      const eRef = await addDoc(collection(db,'Nokia_Equipment','data','equipment'),{
+      const eData = {
         project_name: item.project, vendor: item.vendor, equip_group: item.group,
         part_name: item.name,       part_number: item.pn,
         serial_number: item.sn||'', total_qty: item.qty,
         out_qty: 0,                 current_stock: item.qty,
         inbound_date: item.date,    outbound_date: '', note: ''
-      });
+      };
+      const eRef = await addDoc(collection(db,'Nokia_Equipment','data','equipment'), window.stamp(eData));
+      added.push({ id: eRef.id, data: eData });
       
       await addDoc(collection(db,'Nokia_Equipment','data','daily_logs'),{
         ref_equip_id: eRef.id, action_type:'입고',
@@ -3848,8 +4065,9 @@ window.confirm_inbound_pending = async function(){
     window.clear_inbound_pn_inputs();
     window.setStatus(`✅ 입고 확정 완료 — ${valid_items.length}건 저장`);
     await window.customAlert(`${valid_items.length}건 입고 처리 완료!`, "성공");
-    await window.loadInventory(true);
-    await window.loadMaster(true);
+    // [Ver.10.7] 전체 재읽기 대신 새로 입고한 장비만 메모리에 추가
+    window.applyLocalInventory({ adds: added });
+    window.renderMasterTable();
   } catch(e) { await window.customAlert("입고 오류: " + e.message, "에러"); } finally { window.hideLoading(); }
 };
 
@@ -3930,7 +4148,7 @@ window.saveDetailNote = async function(){
     const payload = {};
     if(noteChanged)   payload.note = newNote;
     if(usableChanged) payload.usable = newUsable;
-    await updateDoc(doc(db,'Nokia_Equipment','data','equipment',String(detailDocId)), payload);
+    await updateDoc(doc(db,'Nokia_Equipment','data','equipment',String(detailDocId)), window.stamp(payload));
 
     // 이력 기록: 비고 변경 / 사용상태 변경 각각
     if(noteChanged){
@@ -3952,8 +4170,8 @@ window.saveDetailNote = async function(){
     const modal = bootstrap.Modal.getInstance(modalEl);
     if(modal) modal.hide();
 
-    window.setStatus('✏️ 저장 완료');
-    await window.loadInventory(true);
+    window.setStatus('✏️ 저장 완료 (서버 재조회 없음)');
+    window.applyLocalInventory({ updates: { [detailDocId]: payload } });   // [Ver.10.7]
 
     // [Ver.9.2] 출처에 맞춰 뒤 화면을 최신 데이터로 갱신
     if(detailSource === 'stat'){
@@ -4087,6 +4305,7 @@ window.bulkSetUsable = async function(usable){
     const logsCol = collection(db,'Nokia_Equipment','data','daily_logs');
     let batch = writeBatch(db);
     let opCount = 0, changed = 0;
+    const upd = {};   // [Ver.10.7] 메모리 반영용
 
     for(const tr of sel){
       const id = tr.dataset.id;
@@ -4096,7 +4315,8 @@ window.bulkSetUsable = async function(usable){
 
       if(opCount + 2 > 450){ await batch.commit(); batch = writeBatch(db); opCount = 0; }
 
-      batch.update(doc(db,'Nokia_Equipment','data','equipment',String(id)), { usable: usable });
+      batch.update(doc(db,'Nokia_Equipment','data','equipment',String(id)), window.stamp({ usable: usable }));
+      upd[id] = { usable: usable };
       batch.set(doc(logsCol), {
         ref_equip_id: String(id), action_type: '사용상태변경', qty_changed: 0,
         note: `사용 상태 일괄변경 ➔ ${label}`, timestamp: ts, user_id: (window.currentUser?.id || '')
@@ -4106,7 +4326,7 @@ window.bulkSetUsable = async function(usable){
     if(opCount > 0) await batch.commit();
 
     window.setStatus(`🔧 사용 상태 변경 완료 — ${changed}건 (${label})`);
-    await window.loadInventory(true);
+    window.applyLocalInventory({ updates: upd });   // [Ver.10.7]
     await window.customAlert(
       changed > 0 ? `${changed}건을 [${label}]로 변경했습니다.`
                   : '변경할 항목이 없습니다. (이미 모두 같은 상태입니다)', '완료');
@@ -4133,17 +4353,18 @@ window.delete_inventory = async function(){
       const oldItem = allInventory.find(x => x.id === id);
       const oldStock = oldItem ? +oldItem.current_stock : 0;
 
-      if (opCount + 2 > 450) { await batch.commit(); batch = writeBatch(db); opCount = 0; }
+      if (opCount + 3 > 450) { await batch.commit(); batch = writeBatch(db); opCount = 0; }
 
       batch.set(doc(logsCol), {
         ref_equip_id: id, action_type: '재고삭제', qty_changed: -oldStock, note: `관리자 수동 삭제`, timestamp: ts, user_id: (window.currentUser?.id || '')
       });
       batch.delete(doc(db,'Nokia_Equipment','data','equipment', id));
-      opCount += 2;
+      batch.set(window.tombRef(id), window.tombData());   // [Ver.10.9] 다른 PC에 삭제 알림
+      opCount += 3;
     }
     if (opCount > 0) await batch.commit();
     window.setStatus(`🗑️ ${sel.length}건 삭제 완료`);
-    await window.loadInventory(true);
+    window.applyLocalInventory({ deletes: sel.map(tr => tr.dataset.id) });   // [Ver.10.7]
   } catch(e){ await window.customAlert("오류: " + e.message, "에러"); } finally { window.hideLoading(); }
 };
 
@@ -4185,6 +4406,7 @@ window.saveInventory = async function(){
 
   const ts = window.getLogTime();
   window.showLoading('저장 중...');
+  window._pendingLocal = null;
   try {
     if(editingDocId) {
       const oldItem = allInventory.find(x => x.id === editingDocId);
@@ -4201,14 +4423,16 @@ window.saveInventory = async function(){
       const noteChanged = (data.note || '') !== oldNote;
       const logExtra = noteChanged ? { note_before: oldNote, note_after: (data.note || '') } : {};
 
-      await updateDoc(doc(db,'Nokia_Equipment','data','equipment',String(editingDocId)), data);
+      await updateDoc(doc(db,'Nokia_Equipment','data','equipment',String(editingDocId)), window.stamp(data));
+      window._pendingLocal = { updates: { [editingDocId]: { ...data } } };   // [Ver.10.7]
       await addDoc(collection(db,'Nokia_Equipment','data','daily_logs'),{
         ref_equip_id: editingDocId, action_type: '재고수정', qty_changed: diff, note: logNote, timestamp: ts, user_id: (window.currentUser?.id || ''),
         ...logExtra
       });
       window.setStatus(`✏️ 재고 수정 완료`);
     } else {
-      const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'), data);
+      const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'), window.stamp(data));
+      window._pendingLocal = { adds: [{ id: ref.id, data: { ...data } }] };   // [Ver.10.7]
       await addDoc(collection(db,'Nokia_Equipment','data','daily_logs'),{
         ref_equip_id: ref.id, action_type: '수동입력', qty_changed: data.total_qty, note: '관리자 수동 신규 등록', timestamp: ts, user_id: (window.currentUser?.id || '')
       });
@@ -4219,7 +4443,8 @@ window.saveInventory = async function(){
     const modal = bootstrap.Modal.getInstance(modalEl);
     if(modal) modal.hide();
     
-    await window.loadInventory(true);
+    // [Ver.10.7] 전체 재읽기 대신 저장한 내용만 메모리에 반영
+    if(window._pendingLocal){ window.applyLocalInventory(window._pendingLocal); window._pendingLocal = null; }
   } catch(e) { await window.customAlert("저장 오류: " + e.message, "에러"); } finally { window.hideLoading(); }
 };
 
@@ -4325,6 +4550,7 @@ window.doCheckout = async function(){
     const MAX_OPS = 450;                       // 500 한도에 여유
     let batch = writeBatch(db);
     let opCount = 0;
+    const upd = {};   // [Ver.10.7] 메모리 반영용
 
     for(const item of itemsToCheckout){
       const {r, qty, id} = item;
@@ -4342,9 +4568,9 @@ window.doCheckout = async function(){
         opCount = 0;
       }
 
-      batch.update(doc(db,'Nokia_Equipment','data','equipment',String(id)),{
-        current_stock: +r.current_stock-qty, out_qty: +r.out_qty+qty, outbound_date: outDate, note: newNote
-      });
+      const coPatch = { current_stock: +r.current_stock-qty, out_qty: +r.out_qty+qty, outbound_date: outDate, note: newNote };
+      batch.update(doc(db,'Nokia_Equipment','data','equipment',String(id)), window.stamp(coPatch));
+      upd[id] = coPatch;
       batch.set(doc(logsCol), {   // addDoc 대신 doc()로 자동ID 생성 후 set
         ref_equip_id:String(id), action_type:'출고', qty_changed:qty, note:`${outDate} 출고완료 - ${outNote}`, timestamp:ts, user_id:(window.currentUser?.id || ''), user_id:(window.currentUser?.id || '')
       });
@@ -4358,7 +4584,7 @@ window.doCheckout = async function(){
     
     window.setStatus(`📤 출고 완료 — ${itemsToCheckout.length}건 처리`);
     await window.customAlert('일괄 출고 처리 완료!', '완료');
-    await window.loadInventory(true);
+    window.applyLocalInventory({ updates: upd });   // [Ver.10.7]
     if(selectedProjName) window.selectProject(selectedProjName);
   } catch(e){ await window.customAlert("오류: "+e.message, "에러"); } finally { window.hideLoading(); }
 };
@@ -4877,11 +5103,11 @@ window.importLegacySheet = async function(raw, project){
     const stk  = parseInt(r[col('재고')])||(tot-out);
     const note = String(r[col('비고')]||'').trim();
     
-    const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'),{
+    const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'), window.stamp({
       project_name:project, vendor: '', equip_group:grp, part_name:name, part_number:pn,
       serial_number:sn||'', total_qty:tot, out_qty:out, current_stock:stk,
       inbound_date:window.getTodayStr(), outbound_date:'', note: note, created_at:ts
-    });
+    }));
     if(pn&&name&&!allMaster[pn]){
       await setDoc(doc(db,'Nokia_Equipment','data','product_master',pn),{part_name:name,equip_group:grp});
       allMaster[pn]={part_name:name,equip_group:grp};
@@ -4937,14 +5163,18 @@ window.importReportFormat = async function(wb, mode){
 
     if(existId) {
       if(mode==='skip') { skip++; continue; }
-      if(mode==='overwrite') { await deleteDoc(doc(db,'Nokia_Equipment','data','equipment',existId)); existId=null; }
+      if(mode==='overwrite') {
+        await deleteDoc(doc(db,'Nokia_Equipment','data','equipment',existId));
+        await setDoc(window.tombRef(existId), window.tombData());   // [Ver.10.9] 삭제 기록
+        existId=null;
+      }
     }
 
-    const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'),{
+    const ref = await addDoc(collection(db,'Nokia_Equipment','data','equipment'), window.stamp({
       project_name:proj, vendor: vendor, equip_group:grp, part_name:name, part_number:pn,
       serial_number:sn||'', total_qty:tot, out_qty:out, current_stock:stk,
       inbound_date:inDate, outbound_date:outDate, note: note, created_at:ts
-    });
+    }));
     if(pn&&name&&!allMaster[pn]){
       await setDoc(doc(db,'Nokia_Equipment','data','product_master',pn),{part_name:name,equip_group:grp});
       allMaster[pn]={part_name:name,equip_group:grp};
@@ -4961,26 +5191,94 @@ window.importReportFormat = async function(wb, mode){
 // ==========================================================================
 // [Ver.8.4] 작업 이력 전체를 Excel로 추출 (DB의 daily_logs 전량)
 // ==========================================================================
+// [Ver.10.7] 기간 선택 모달 열기
+window.openLogExportModal = function(){
+  const today = window.getTodayStr();
+  document.getElementById('lr-today').checked = true;
+  document.getElementById('lr-from').value = today;
+  document.getElementById('lr-to').value   = today;
+  window.onLogRangeChange();
+  window.openModalSafe('logExportModal');
+};
+
+window.onLogRangeChange = function(){
+  const custom = document.getElementById('lr-custom').checked;
+  document.getElementById('lr-from').disabled = !custom;
+  document.getElementById('lr-to').disabled   = !custom;
+};
+
+// 'YYYY-MM-DD' 에 n일을 더한 날짜 문자열
+window.addDaysStr = function(dateStr, n){
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  const pad = v => String(v).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+};
+
+// 선택한 기간 → { from:'YYYY-MM-DD', toNext:'다음날 YYYY-MM-DD', label } (전체면 null)
+//   timestamp는 '2026-12-07 13:30:32' 형태의 문자열이므로
+//   ">= 시작일" 그리고 "< 종료일 다음날" 로 비교하면 그날 전체가 포함된다.
+window.getLogRange = function(){
+  const v = document.querySelector('input[name="logRange"]:checked')?.value || 'today';
+  const today = window.getTodayStr();
+  if(v === 'all')   return null;
+  if(v === 'today') return { from: today, toNext: window.addDaysStr(today, 1), label: today };
+  if(v === 'week'){
+    const from = window.addDaysStr(today, -6);
+    return { from, toNext: window.addDaysStr(today, 1), label: `${from}~${today}` };
+  }
+  if(v === 'month'){
+    const from = today.slice(0,8) + '01';
+    return { from, toNext: window.addDaysStr(today, 1), label: `${from}~${today}` };
+  }
+  // custom
+  let f = document.getElementById('lr-from').value;
+  let t = document.getElementById('lr-to').value;
+  if(!f || !t) return { error: '시작일과 종료일을 모두 입력해주세요.' };
+  if(f > t) [f, t] = [t, f];   // 거꾸로 넣었으면 바꿔준다
+  return { from: f, toNext: window.addDaysStr(t, 1), label: f === t ? f : `${f}~${t}` };
+};
+
 window.exportLogsExcel = async function(){
+  const range = window.getLogRange();
+  if(range && range.error){ await window.customAlert(range.error, '입력 오류'); return; }
+
+  // 모달 닫기
+  const exModal = bootstrap.Modal.getInstance(document.getElementById('logExportModal'));
+  if(exModal) exModal.hide();
+
+  const logsRef = collection(db,'Nokia_Equipment','data','daily_logs');
+  const q = range
+    ? query(logsRef, where('timestamp','>=',range.from), where('timestamp','<',range.toNext), orderBy('timestamp','desc'))
+    : query(logsRef, orderBy('timestamp','desc'));
+
+  // ① 먼저 건수만 확인 (count 집계 — 거의 읽기 0)
+  window.showLoading('이력 건수 확인 중...');
+  let total = 0;
+  try {
+    total = (await getCountFromServer(q)).data().count;
+  } catch(e){
+    window.hideLoading();
+    await window.customAlert(window.explainFirebaseError(e), '건수 확인 오류');
+    return;
+  }
+  window.hideLoading();
+
+  const periodText = range ? `기간: ${range.label}` : '기간: 전체';
+  if(!total){ await window.customAlert(`${periodText}\n\n해당 기간에 이력이 없습니다.`, '알림'); return; }
+
   const proceed = await window.customConfirm(
-    'DB에 저장된 작업 이력 전체를 Excel로 추출합니다.\n이력이 많으면 시간이 걸릴 수 있습니다.\n\n계속하시겠습니까?',
+    `${periodText}\n이력 ${total.toLocaleString()}건을 Excel로 추출합니다.\n(Firestore 읽기 약 ${total.toLocaleString()}회 사용)\n\n계속하시겠습니까?`,
     '이력 Excel 추출'
   );
   if(!proceed) return;
 
+  // ② 실제 데이터 읽기
   window.showLoading('이력 데이터 불러오는 중...');
   try {
     if(typeof ExcelJS === 'undefined'){ await window.customAlert('ExcelJS 라이브러리를 불러오지 못했습니다. 새로고침 해주세요.', '오류'); return; }
 
-    // DB 이력 전체 조회 (화면 표시용 limit 없이 전량)
-    const logsRef = collection(db,'Nokia_Equipment','data','daily_logs');
-    let snap;
-    try {
-      snap = await getDocs(query(logsRef, orderBy('timestamp','desc')));
-    } catch(idxErr){
-      console.warn('[exportLogsExcel] 정렬 조회 실패 → 전체 조회 폴백', idxErr);
-      snap = await getDocs(logsRef);
-    }
+    const snap = await getDocs(q);
     let logs = snap.docs.map(d => d.data());
     logs.sort((a,b)=> String(b.timestamp||'').localeCompare(String(a.timestamp||'')));
 
@@ -5011,7 +5309,7 @@ window.exportLogsExcel = async function(){
     ws.getCell('A1').value = '📊 NOKIA 장비 작업 이력 보고서';
     ws.getCell('A1').font = TITLE_FONT;
     ws.mergeCells('A1:E1'); ws.getRow(1).height = 24;
-    ws.getCell('K1').value = `출력일시: ${reportDate}  |  총 ${logs.length}건`;
+    ws.getCell('K1').value = `${periodText}  |  출력일시: ${reportDate}  |  총 ${logs.length}건`;
     ws.getCell('K1').font = DATE_FONT; ws.getCell('K1').alignment = {horizontal:'right'};
     ws.getRow(2).height = 6;
 
@@ -5055,7 +5353,9 @@ window.exportLogsExcel = async function(){
     const blob = new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href=url; a.download=`작업이력_${dt}.xlsx`; a.click();
+    // 파일명: 작업이력_20261207.xlsx / 작업이력_20261201-20261207.xlsx / 작업이력_전체_261207.xlsx
+    const fileTag = range ? range.label.replace(/-/g,'').replace('~','-') : `전체_${dt}`;
+    a.href=url; a.download=`작업이력_${fileTag}.xlsx`; a.click();
     URL.revokeObjectURL(url);
     window.setStatus(`📤 작업 이력 추출 완료 — ${logs.length}건`);
     await window.customAlert(`작업 이력 ${logs.length}건 추출 완료!`, '완료');
@@ -5241,7 +5541,7 @@ window.initDataLoad = async function() {
     //   (DB에는 모든 이력이 그대로 저장되어 있음)
 
     window._isDataLoaded = true;              // ✅ 성공했을 때만 잠금
-    window.setStatus('✅ 데이터 로딩 완료');
+    window.setStatus('✅ 데이터 로딩 완료 · ' + (window._lastInvSyncMsg || ''));
     if(typeof window.renderDashboard === 'function') window.renderDashboard();   // [Ver.10.0]
 
     // [Ver.9.7] 최초 로그인(임시 비밀번호)이면 비밀번호 변경을 강제한다.
